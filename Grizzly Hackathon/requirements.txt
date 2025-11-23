@@ -1,9 +1,10 @@
-fastapi==0.104.1
-uvicorn==0.24.0
-requests==2.31.0
-python-dateutil==2.8.2
-pydantic==2.5.0
-pytz==2023.3
-google-generativeai==0.3.1
-python-dotenv==1.0.0
+fastapi>=0.115.0
+uvicorn>=0.32.0
+requests>=2.31.0
+python-dateutil>=2.8.2
+pydantic>=2.10.0
+pytz>=2023.3
+python-dotenv>=1.0.0
+openai>=1.0.0
+# Optional: google-generativeai==0.3.1  # Not needed if using OpenAI
 

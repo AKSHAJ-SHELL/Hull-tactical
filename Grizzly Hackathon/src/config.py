@@ -6,7 +6,10 @@ from dotenv import load_dotenv
 # Load environment variables from .env file
 load_dotenv()
 
-# Gemini API Configuration - Using Google's Generative AI API
+# OpenAI API Configuration
+OPENAI_API_KEY: Optional[str] = os.getenv('OPENAI_API_KEY')
+
+# Gemini API Configuration - Using Google's Generative AI API (optional fallback)
 GEMINI_API_KEY: Optional[str] = os.getenv('GEMINI_API_KEY')
 
 # Sentiment Analysis API Configuration

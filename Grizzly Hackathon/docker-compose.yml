@@ -1,0 +1,72 @@
+version: '3.8'
+
+services:
+  # PostgreSQL database
+  db:
+    image: postgres:15-alpine
+    container_name: grizzly_db
+    environment:
+      POSTGRES_USER: grizzly_user
+      POSTGRES_PASSWORD: grizzly_password
+      POSTGRES_DB: grizzly_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U grizzly_user"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - grizzly-network
+
+  # FastAPI Backend
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: grizzly_backend
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://grizzly_user:grizzly_password@db:5432/grizzly_db
+    command: uvicorn src.api.main:app --host 0.0.0.0 --port 8000
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - grizzly-network
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # Frontend (React + Vite)
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        # Use empty string for relative paths (nginx proxies to backend)
+        VITE_API_URL: ""
+    container_name: grizzly_frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - grizzly-network
+
+volumes:
+  postgres_data:
+
+networks:
+  grizzly-network:
+    driver: bridge

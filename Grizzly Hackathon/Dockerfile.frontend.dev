@@ -1,0 +1,25 @@
+FROM node:20-alpine
+
+WORKDIR /app
+
+# Install pnpm
+RUN npm install -g pnpm
+
+# Copy workspace files
+COPY frontend/pnpm-workspace.yaml ./
+COPY frontend/ui/package.json ./ui/
+COPY frontend/ui/pnpm-lock.yaml ./ui/
+
+# Install dependencies
+WORKDIR /app/ui
+RUN pnpm install
+
+# Copy source code (needed for dev server)
+COPY frontend/ui/ ./
+
+# Expose Vite dev server port
+EXPOSE 5173
+
+# Start dev server
+CMD ["pnpm", "run", "dev", "--host", "0.0.0.0"]
+

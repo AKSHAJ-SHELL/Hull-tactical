@@ -44,12 +44,13 @@ def process_schedule_request(input_data: Dict[str, Any]) -> Dict[str, Any]:
 	)
 
 	# Step 4: Optimize schedule (try Gemini, fallback to local)
+	# Note: Frontend now uses OpenAI, so Gemini is optional here
 	gemini_result = optimize_schedule(
 		grouped,
 		calendar_free,
 		habits_input,
 		timezone,
-		use_gemini=True
+		use_gemini=False  # Disable Gemini by default since frontend uses OpenAI
 	)
 
 	scheduled = gemini_result.get('optimized_schedule', [])

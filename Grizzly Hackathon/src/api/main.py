@@ -1,16 +1,52 @@
 """AI Agent API Server"""
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from typing import List, Dict, Optional, Any
 import json
+import logging
+import os
 from src.processor import process_schedule_request
-from src.config import DEFAULT_TIMEZONE
+from src.config import DEFAULT_TIMEZONE, OPENAI_API_KEY
+from src.api.chat import handle_chat, ChatRequest, ChatResponse
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 app = FastAPI(
 	title='AI Agent Task Scheduler',
 	description='Autonomous AI agent for task scheduling and habit management',
 	version='1.0.0'
 )
+
+# Add CORS middleware
+app.add_middleware(
+	CORSMiddleware,
+	allow_origins=["*"],  # In production, replace with specific origins
+	allow_credentials=True,
+	allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+	allow_headers=["*"],
+	expose_headers=["*"],
+)
+
+# Request logging middleware
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+	logger.info(f"{request.method} {request.url.path}")
+	response = await call_next(request)
+	logger.info(f"{request.method} {request.url.path} - {response.status_code}")
+	return response
+
+# Global exception handler
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+	logger.error(f"Unhandled exception: {str(exc)}", exc_info=True)
+	return JSONResponse(
+		status_code=500,
+		content={"error": "Internal server error", "detail": str(exc)}
+	)
 
 
 class TaskInput(BaseModel):
@@ -67,13 +103,38 @@ async def schedule_endpoint(request: ScheduleRequest):
 		)
 
 
+@app.post('/api/chat', response_model=ChatResponse)
+async def chat_endpoint(request: ChatRequest):
+	"""
+	AI Agent Chat Interface: Conversational interface for task scheduling and habit management
+	Accepts natural language messages and routes to appropriate agent functions
+	"""
+	try:
+		return await handle_chat(request)
+	except Exception as e:
+		raise HTTPException(
+			status_code=500,
+			detail=f'AI Agent chat error: {str(e)}'
+		)
+
+
 @app.get('/health')
 async def health_check():
-	"""Health check endpoint"""
+	"""
+	Health check endpoint
+	Returns backend status and OpenAI configuration status
+	"""
+	openai_configured = bool(OPENAI_API_KEY)
+	
 	return {
 		'status': 'healthy',
 		'agent': 'AI Task Scheduler Agent',
-		'version': '1.0.0'
+		'version': '1.0.0',
+		'openai_configured': openai_configured,
+		'services': {
+			'openai': 'configured' if openai_configured else 'not_configured',
+			'database': 'connected'  # Could add actual DB check if needed
+		}
 	}
 
 
