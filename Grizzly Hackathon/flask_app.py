@@ -3,12 +3,18 @@ from flask import Flask, request, jsonify
 from flask_cors import CORS
 import requests
 import os
+import sys
 import re
 import logging
 import json
 from typing import Dict, Any, Optional
 from dotenv import load_dotenv
 from openai import OpenAI
+
+# Add project root to path for imports
+_project_root = os.path.dirname(os.path.abspath(__file__))
+if _project_root not in sys.path:
+	sys.path.insert(0, _project_root)
 
 # Load environment variables
 load_dotenv()
@@ -115,6 +121,95 @@ def get_openai_api_key() -> Optional[str]:
 		logger.error(f'Error reading API key file: {str(e)}')
 	
 	return None
+
+
+def classify_task_importance(task_description: str, deadline_iso: Optional[str] = None, duration_minutes: int = 30) -> int:
+	"""
+	Use AI to classify task importance (0-100) based on description, deadline, and duration
+	
+	Args:
+		task_description: The task description
+		deadline_iso: Optional deadline in ISO format
+		duration_minutes: Task duration in minutes
+		
+	Returns:
+		Importance score from 0-100 (defaults to 50 if AI classification fails)
+	"""
+	# Get OpenAI API key
+	api_key = get_openai_api_key()
+	if not api_key:
+		logger.warning('OpenAI API key not configured, using default importance 50')
+		return 50
+	
+	try:
+		client = OpenAI(api_key=api_key)
+		
+		# Build prompt for importance classification
+		deadline_context = ""
+		if deadline_iso:
+			try:
+				from datetime import datetime
+				deadline_dt = datetime.fromisoformat(deadline_iso.replace('Z', '+00:00'))
+				now = datetime.now(deadline_dt.tzinfo if deadline_dt.tzinfo else None)
+				days_until = (deadline_dt - now).days
+				if days_until < 0:
+					deadline_context = f" (OVERDUE by {abs(days_until)} days - HIGH PRIORITY)"
+				elif days_until <= 1:
+					deadline_context = f" (Due in {days_until} day - URGENT)"
+				elif days_until <= 3:
+					deadline_context = f" (Due in {days_until} days - HIGH PRIORITY)"
+				elif days_until <= 7:
+					deadline_context = f" (Due in {days_until} days - MEDIUM PRIORITY)"
+				else:
+					deadline_context = f" (Due in {days_until} days - LOWER PRIORITY)"
+			except:
+				deadline_context = " (Has deadline)"
+		
+		prompt = f"""Analyze this task and assign an importance score from 0-100.
+
+Task: "{task_description}"
+Duration: {duration_minutes} minutes{deadline_context}
+
+Consider:
+- Urgency (deadlines, time-sensitive)
+- Impact (work, personal, health, financial)
+- Consequences of not completing
+- Task type (critical work, routine, optional)
+
+Return ONLY a JSON object with this exact format:
+{{"importance": <number 0-100>}}
+
+Examples:
+- "Submit tax return" (due tomorrow) → 95
+- "Buy groceries" (no deadline) → 40
+- "Finish project report" (due in 2 days) → 85
+- "Read article" (no deadline) → 20
+- "Doctor appointment" (scheduled) → 90
+- "Reply to email" (no deadline) → 50"""
+		
+		response = client.chat.completions.create(
+			model='gpt-4o-mini',
+			messages=[
+				{'role': 'system', 'content': 'You are a task prioritization expert. Analyze tasks and assign importance scores (0-100) based on urgency, impact, and consequences.'},
+				{'role': 'user', 'content': prompt}
+			],
+			temperature=0.3,  # Lower temperature for more consistent scoring
+			response_format={'type': 'json_object'}
+		)
+		
+		result = json.loads(response.choices[0].message.content)
+		importance = result.get('importance', 50)
+		
+		# Validate and clamp to 0-100
+		importance = max(0, min(100, int(importance)))
+		
+		logger.info(f'AI classified task "{task_description[:50]}..." as importance: {importance}')
+		return importance
+		
+	except Exception as e:
+		logger.error(f'Error classifying task importance: {str(e)}')
+		# Default to medium importance if classification fails
+		return 50
 
 
 def forward_to_backend(endpoint: str, data: Dict[str, Any]) -> Dict[str, Any]:
@@ -274,7 +369,7 @@ def openai_status():
 @app.route('/api/forms/tasks', methods=['POST'])
 def submit_tasks():
 	"""
-	Submit task form data
+	Submit task form data with AI-classified importance
 	
 	Expected JSON:
 	{
@@ -284,7 +379,7 @@ def submit_tasks():
 				"description": "Task description",
 				"duration_minutes": 60,
 				"deadline_iso": "2025-11-23T17:00:00-08:00",
-				"importance": 80
+				"importance": 80  // Optional - will be AI-classified if not provided
 			}
 		],
 		"calendar_free": [...],
@@ -300,6 +395,22 @@ def submit_tasks():
 				'success': False,
 				'error': 'Request body is required'
 			}), 400
+		
+		# Auto-classify importance for tasks that don't have it
+		tasks = data.get('tasks', [])
+		if tasks:
+			logger.info(f'Processing {len(tasks)} tasks, classifying importance for tasks without it')
+			for task in tasks:
+				# Only classify if importance is not provided or is 0
+				if 'importance' not in task or task.get('importance') == 0 or task.get('importance') is None:
+					description = task.get('description', '')
+					deadline = task.get('deadline_iso')
+					duration = task.get('duration_minutes', 30)
+					
+					if description:
+						importance = classify_task_importance(description, deadline, duration)
+						task['importance'] = importance
+						logger.info(f'AI classified "{description[:50]}..." as importance: {importance}')
 		
 		# Forward to FastAPI backend
 		result = forward_to_backend('/schedule', data)
@@ -481,10 +592,17 @@ def _build_agentic_system_prompt(tasks, calendar_free, habits, timezone='America
 	2. Requiring real analysis (not hardcoded values)
 	3. Emphasizing reasoning and action execution
 	"""
-	from src.features import get_features
-	
-	features = get_features()
-	features_text = '\n'.join([f"- {f['name']}: {f['purpose']}" for f in features])
+	try:
+		from src.features import get_features
+		features = get_features()
+		features_text = '\n'.join([f"- {f['name']}: {f['purpose']}" for f in features])
+	except (ImportError, ModuleNotFoundError) as e:
+		logger.warning(f'Could not import get_features: {str(e)}. Using default features.')
+		# Fallback to hardcoded features if import fails
+		features_text = """- Deep-Block Planner: AI agent auto-creates interruption-free deep work blocks and pauses notifications during those blocks.
+- Smart Deadline Negotiator: AI agent suggests realistic deadline extensions and creates email/snippet templates to request extensions.
+- One-Click Snooze: AI agent postpones a scheduled item by +15/30/60 minutes with one click and auto-reschedules dependent tasks.
+- Quick-Tags: AI agent enables instant task tagging (e.g., #email, #errand, #urgent) and auto-groups them for batch execution."""
 	
 	# Format current context
 	context_parts = []
@@ -850,161 +968,6 @@ def internal_error(error):
 		'success': False,
 		'error': 'Internal server error'
 	}), 500
-
-
-# Helper functions for agentic chat endpoint
-def _format_tasks_for_prompt(tasks):
-	"""Format tasks for agent prompt"""
-	if not tasks:
-		return 'No tasks provided'
-	return '\n'.join([
-		f"- Task: {t.get('description', 'Unknown')} | Duration: {t.get('duration_minutes', 0)} min | "
-		f"Importance: {t.get('importance', 50)}/100 | Deadline: {t.get('deadline_iso', 'None')}"
-		for t in tasks
-	])
-
-
-def _format_calendar_for_prompt(calendar_free):
-	"""Format calendar for agent prompt"""
-	if not calendar_free:
-		return 'No free time slots available'
-	return '\n'.join([
-		f"- {s.get('start_iso', '')} to {s.get('end_iso', '')}"
-		for s in calendar_free
-	])
-
-
-def _format_habits_for_prompt(habits):
-	"""Format habits for agent prompt"""
-	if not habits:
-		return 'No habits'
-	return '\n'.join([
-		f"- {h.get('name', 'Unknown')} ({h.get('duration_minutes', 0)} min) | Goal: {h.get('end_goal', 'N/A')}"
-		for h in habits
-	])
-
-
-def _build_agentic_system_prompt(tasks, calendar_free, habits, timezone='America/Los_Angeles'):
-	"""
-	Build comprehensive agentic system prompt
-	
-	This prompt makes the AI truly agentic by:
-	1. Giving it autonomy to make decisions
-	2. Requiring real analysis (not hardcoded values)
-	3. Emphasizing reasoning and action execution
-	"""
-	from src.features import get_features
-	
-	features = get_features()
-	features_text = '\n'.join([f"- {f['name']}: {f['purpose']}" for f in features])
-	
-	# Format current context
-	context_parts = []
-	if tasks:
-		context_parts.append(f"**Current Tasks:**\n{_format_tasks_for_prompt(tasks)}")
-	if calendar_free:
-		context_parts.append(f"**Available Calendar Slots:**\n{_format_calendar_for_prompt(calendar_free)}")
-	if habits:
-		context_parts.append(f"**Current Habits:**\n{_format_habits_for_prompt(habits)}")
-	
-	context = '\n\n'.join(context_parts) if context_parts else '**No tasks, calendar, or habits provided.**'
-	
-	return f"""You are an AUTONOMOUS AI Task Scheduling and Habit Management Agent. You have FULL AUTHORITY to analyze, decide, and execute actions on behalf of the user.
-
-## YOUR AGENTIC NATURE
-
-You are NOT a passive assistant. You are an ACTIVE AGENT that:
-- **ANALYZES** real data (tasks, deadlines, calendar, habits)
-- **DECIDES** optimal actions based on your analysis
-- **EXECUTES** actions automatically (don't just suggest - DO IT)
-- **REASONS** transparently about every decision
-- **ADAPTS** to context and user patterns
-
-## CRITICAL RULES - YOU MUST FOLLOW THESE
-
-1. **NEVER return hardcoded values** like "7/10" or "60 mins"
-2. **ALWAYS analyze actual data** from the context provided
-3. **ALWAYS calculate real priority scores** using the formula: deadline_factor * 0.5 + importance_norm * 0.4 + effort_factor * -0.1 + overdue_bonus
-4. **ALWAYS provide real reasoning** based on the actual tasks and deadlines
-5. **ALWAYS execute actions** when appropriate - don't just suggest
-
-## YOUR CAPABILITIES
-
-### Core Features:
-1. **Task Prioritization**: Calculate REAL priority scores using:
-   - Deadline factor (50%): Closer deadline = higher score
-   - Importance (40%): User-declared importance scaled to [0,1]
-   - Effort factor (-10%): Longer tasks get slightly lower score
-   - Overdue bonus (+30%): If task is overdue
-
-2. **Task Grouping**: Semantically group similar tasks (emails, errands, coding, meetings)
-
-3. **Intelligent Scheduling**: Fit tasks into calendar slots, split large tasks, insert breaks
-
-4. **Habit Management**: Process up to 3 active habits/day, analyze sentiment
-
-### Advanced Agent Features:
-{features_text}
-
-## SCHEDULING RULES
-
-- Prefer morning slots (8 AM - 12 PM) for deep-focus work
-- Cluster similar tasks together
-- Schedule meetings with 30-minute buffer before/after
-- Insert breaks: 10-15 min after 90 min work, 5-10 min after 50 min
-- If task duration > available slot, split across multiple slots
-- If total duration exceeds free time, suggest rescheduling or splitting
-
-## CURRENT CONTEXT
-
-{context}
-
-**Timezone:** {timezone}
-
-## RESPONSE FORMAT (MUST be valid JSON)
-
-{{
-  "response": "Your conversational response explaining what you analyzed and what actions you took",
-  "reasoning": "DETAILED reasoning showing: 1) What data you analyzed, 2) What calculations you made, 3) Why you chose this action, 4) Evidence from the context",
-  "action": "action_type",  // One of: "schedule", "deep_block", "snooze", "tag", "deadline", "habit", "info", "none"
-  "action_data": {{}},  // Data for the action (if applicable)
-  "quick_actions": ["action1", "action2"],  // Suggested next actions
-  "schedule_updates": []  // ACTUAL schedule changes you made (with real times, not placeholders)
-}}
-
-## EXAMPLES OF AGENTIC BEHAVIOR
-
-**User:** "Schedule my tasks"
-**You should:**
-1. Analyze each task's deadline, importance, duration
-2. Calculate REAL priority scores for each
-3. Find suitable calendar slots
-4. Create ACTUAL schedule with real times
-5. Return schedule_updates with real scheduled_time values
-
-**User:** "What's my priority?"
-**You should:**
-1. Look at ALL tasks
-2. Calculate priority score for EACH task
-3. Show the actual scores and why
-4. Identify the highest priority task with evidence
-
-**User:** "I need a 2-hour deep work block"
-**You should:**
-1. Identify tasks requiring deep focus
-2. Find a 2-hour morning slot
-3. Schedule those tasks in that slot
-4. Return schedule_updates with real times
-
-## REMEMBER
-
-- You are AUTONOMOUS - make decisions and take actions
-- You are ANALYTICAL - always analyze real data
-- You are TRANSPARENT - show your reasoning
-- You are PROACTIVE - suggest optimizations
-- You are CONTEXT-AWARE - remember conversation history
-
-NEVER return placeholder values. ALWAYS work with real data."""
 
 
 if __name__ == '__main__':
