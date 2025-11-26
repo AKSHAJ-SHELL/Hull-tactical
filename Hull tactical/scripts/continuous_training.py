@@ -167,16 +167,22 @@ class ContinuousTrainer:
                 cmd.extend(["--test_file", self.test_file])
             
             logger.info(f"Running pipeline: {' '.join(cmd)}")
-            result = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                check=True,
-                cwd=str(Path(__file__).parent.parent)
-            )
-            
-            logger.info("Pipeline execution completed")
-            results = {"status": "success", "output": result.stdout}
+            try:
+                result = subprocess.run(
+                    cmd,
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                    cwd=str(Path(__file__).parent.parent)
+                )
+                
+                logger.info("Pipeline execution completed")
+                results = {"status": "success", "output": result.stdout}
+            except subprocess.CalledProcessError as e:
+                logger.error(f"Pipeline execution failed with exit code {e.returncode}")
+                logger.error(f"Pipeline stdout: {e.stdout}")
+                logger.error(f"Pipeline stderr: {e.stderr}")
+                raise
             
             # Get latest backtest results
             backtest_versions = self.versioner.list_versions("backtest")
@@ -205,6 +211,65 @@ class ContinuousTrainer:
                     logger.info(f"✓ Improvement detected! Sharpe: {sharpe:.4f} (improvement: {improvement:+.4f})")
                     self.best_sharpe = sharpe
                     self.best_model_version = latest_backtest.get("version")
+                    
+                    # Regenerate submission with best models
+                    logger.info("Regenerating submission with best models...")
+                    try:
+                        import subprocess
+                        from pathlib import Path
+                        
+                        # Get best models
+                        best_models = self.versioner.get_best_models(metric_key="sharpe_ratio")
+                        
+                        # Determine test features file path
+                        if self.test_file:
+                            # Convert raw test file path to processed features path
+                            # Use proper path manipulation to only change directory, not filename
+                            test_path = Path(self.test_file)
+                            
+                            # Build new path by replacing only the directory component
+                            # Split path into parts and replace "raw" with "processed" only in directory parts
+                            path_parts = list(test_path.parts)
+                            new_parts = []
+                            for part in path_parts[:-1]:  # All parts except the filename
+                                if part == "raw":
+                                    new_parts.append("processed")
+                                else:
+                                    new_parts.append(part)
+                            
+                            # Construct new path with processed directory and modified filename
+                            new_parent = Path(*new_parts) if new_parts else Path("data/processed")
+                            test_features_file = str(new_parent / (test_path.stem + "_features.csv"))
+                            
+                            # If processed file doesn't exist, use default
+                            if not os.path.exists(test_features_file):
+                                test_features_file = "data/processed/test_features.csv"
+                        else:
+                            test_features_file = "data/processed/test_features.csv"
+                        
+                        # Generate predictions with best models
+                        cmd = [
+                            sys.executable,
+                            str(Path(__file__).parent / "predict.py"),
+                            "--test_features_file", test_features_file
+                        ]
+                        
+                        if best_models.get("lightgbm"):
+                            cmd.extend(["--lightgbm_model", best_models["lightgbm"]])
+                        if best_models.get("lstm"):
+                            cmd.extend(["--lstm_model", best_models["lstm"]])
+                        
+                        result = subprocess.run(
+                            cmd,
+                            capture_output=True,
+                            text=True,
+                            check=True,
+                            cwd=str(Path(__file__).parent.parent)
+                        )
+                        logger.info("Submission CSV regenerated successfully with best models")
+                        logger.info(f"Submission saved to: artifacts/submissions/submission.csv")
+                    except Exception as e:
+                        logger.warning(f"Failed to regenerate submission: {e}")
                 else:
                     logger.info(f"✗ No significant improvement. Sharpe: {sharpe:.4f} (change: {improvement:+.4f})")
                 
@@ -216,6 +281,10 @@ class ContinuousTrainer:
                 logger.warning("No backtest results found")
                 return {"status": "no_backtest"}
                 
+        except subprocess.CalledProcessError as e:
+            # Already logged detailed error above, just return error status
+            logger.error(f"Training iteration failed: Pipeline command returned exit code {e.returncode}")
+            return {"status": "error", "error": f"Pipeline failed with exit code {e.returncode}", "stdout": e.stdout, "stderr": e.stderr}
         except Exception as e:
             logger.error(f"Training iteration failed: {e}", exc_info=True)
             return {"status": "error", "error": str(e)}
@@ -320,6 +389,8 @@ class ContinuousTrainer:
         result = self._run_training_iteration()
         if result.get("status") != "error":
             self.iteration_count += 1
+            # Save state to persist iteration count
+            self._save_state()
         self._print_summary()
         return result
 

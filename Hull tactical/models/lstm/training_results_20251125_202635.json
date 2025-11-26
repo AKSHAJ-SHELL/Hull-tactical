@@ -1,0 +1,14 @@
+{
+  "best_params": {
+    "hidden_size": 116,
+    "num_layers": 3,
+    "dropout": 0.39279757672456206,
+    "learning_rate": 0.0015751320499779737,
+    "batch_size": 32,
+    "epochs": 88
+  },
+  "best_score": 1.2981984718463075,
+  "n_features": 106,
+  "n_samples": 9021,
+  "sequence_length": 60
+}

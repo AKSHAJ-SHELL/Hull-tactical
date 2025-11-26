@@ -259,10 +259,29 @@ def main():
         
         logger.info(f"Loaded {len(test_df)} test samples with {len(test_df.columns)} features")
         
+        # Auto-select best models if not provided
+        lightgbm_path = args.lightgbm_model
+        lstm_path = args.lstm_model
+        
+        if not lightgbm_path or not lstm_path:
+            logger.info("Auto-selecting best models based on backtest performance...")
+            versioner = get_versioner()
+            best_models = versioner.get_best_models(metric_key="sharpe_ratio")
+            
+            if not lightgbm_path:
+                lightgbm_path = best_models.get("lightgbm")
+                if lightgbm_path:
+                    logger.info(f"Selected best LightGBM model: {lightgbm_path}")
+            
+            if not lstm_path:
+                lstm_path = best_models.get("lstm")
+                if lstm_path:
+                    logger.info(f"Selected best LSTM model: {lstm_path}")
+        
         # Load models
         lightgbm_model, lstm_model, config = load_models(
-            args.lightgbm_model,
-            args.lstm_model,
+            lightgbm_path,
+            lstm_path,
             args.ensemble_config,
             args.device
         )

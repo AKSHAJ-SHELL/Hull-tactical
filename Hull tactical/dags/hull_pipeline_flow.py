@@ -28,6 +28,7 @@ logging.basicConfig(
 def extract_features_task(
     train_file: Optional[str] = None,
     test_file: Optional[str] = None,
+    target_col: str = "target",
     cache: bool = True
 ) -> Dict:
     """
@@ -36,6 +37,7 @@ def extract_features_task(
     Args:
         train_file: Path to training CSV
         test_file: Path to test CSV
+        target_col: Target column name
         cache: Use cached features if available
         
     Returns:
@@ -56,6 +58,7 @@ def extract_features_task(
             cmd.extend(["--train_file", train_file])
         if test_file:
             cmd.extend(["--test_file", test_file])
+        cmd.extend(["--target_col", target_col])
         
         result = subprocess.run(cmd, capture_output=True, text=True, check=True)
         logger.info("Feature extraction completed successfully")
@@ -75,6 +78,7 @@ def extract_features_task(
 @task(name="train_lightgbm", retries=1, retry_delay_seconds=120)
 def train_lightgbm_task(
     features_file: str = "data/processed/train_features.csv",
+    target_col: str = "target",
     n_trials: int = 50
 ) -> Dict:
     """
@@ -82,6 +86,7 @@ def train_lightgbm_task(
     
     Args:
         features_file: Path to processed features
+        target_col: Target column name
         n_trials: Number of Optuna trials
         
     Returns:
@@ -96,16 +101,21 @@ def train_lightgbm_task(
             sys.executable,
             str(Path(__file__).parent.parent / "scripts" / "train_lightgbm.py"),
             "--features_file", features_file,
+            "--target_col", target_col,
             "--n_trials", str(n_trials)
         ]
         
         result = subprocess.run(cmd, capture_output=True, text=True, check=True)
         logger.info("LightGBM training completed successfully")
         
-        # Get latest model version
+        # Get latest LightGBM model version (filter by type)
         versioner = get_versioner()
-        latest = versioner.get_latest_version("model")
-        model_path = latest["path"] if latest and latest.get("metadata", {}).get("type") == "lightgbm" else None
+        all_models = versioner.list_versions("model")
+        model_path = None
+        for model in all_models:
+            if model.get("metadata", {}).get("type") == "lightgbm":
+                model_path = model["path"]
+                break
         
         return {
             "status": "success",
@@ -123,6 +133,7 @@ def train_lightgbm_task(
 @task(name="train_lstm", retries=1, retry_delay_seconds=120)
 def train_lstm_task(
     features_file: str = "data/processed/train_features.csv",
+    target_col: str = "target",
     n_trials: int = 30
 ) -> Dict:
     """
@@ -130,6 +141,7 @@ def train_lstm_task(
     
     Args:
         features_file: Path to processed features
+        target_col: Target column name
         n_trials: Number of Optuna trials
         
     Returns:
@@ -144,16 +156,21 @@ def train_lstm_task(
             sys.executable,
             str(Path(__file__).parent.parent / "scripts" / "train_lstm.py"),
             "--features_file", features_file,
+            "--target_col", target_col,
             "--n_trials", str(n_trials)
         ]
         
         result = subprocess.run(cmd, capture_output=True, text=True, check=True)
         logger.info("LSTM training completed successfully")
         
-        # Get latest model version
+        # Get latest LSTM model version (filter by type)
         versioner = get_versioner()
-        latest = versioner.get_latest_version("model")
-        model_path = latest["path"] if latest and latest.get("metadata", {}).get("type") == "lstm" else None
+        all_models = versioner.list_versions("model")
+        model_path = None
+        for model in all_models:
+            if model.get("metadata", {}).get("type") == "lstm":
+                model_path = model["path"]
+                break
         
         return {
             "status": "success",
@@ -171,6 +188,7 @@ def train_lstm_task(
 @task(name="backtest", retries=1)
 def backtest_task(
     features_file: str = "data/processed/train_features.csv",
+    target_col: str = "target",
     lightgbm_model: Optional[str] = None,
     lstm_model: Optional[str] = None
 ) -> Dict:
@@ -179,6 +197,7 @@ def backtest_task(
     
     Args:
         features_file: Path to processed features
+        target_col: Target column name
         lightgbm_model: Path to LightGBM model
         lstm_model: Path to LSTM model
         
@@ -193,7 +212,8 @@ def backtest_task(
         cmd = [
             sys.executable,
             str(Path(__file__).parent.parent / "scripts" / "backtest.py"),
-            "--features_file", features_file
+            "--features_file", features_file,
+            "--target_col", target_col
         ]
         if lightgbm_model:
             cmd.extend(["--lightgbm_model", lightgbm_model])
@@ -326,6 +346,7 @@ def submit_kaggle_task(
 def hull_pipeline_flow(
     train_file: Optional[str] = None,
     test_file: Optional[str] = None,
+    target_col: str = "target",
     competition_name: str = "hull-tactical-market-prediction",
     n_trials_lightgbm: int = 50,
     n_trials_lstm: int = 30,
@@ -338,6 +359,7 @@ def hull_pipeline_flow(
     Args:
         train_file: Path to training CSV
         test_file: Path to test CSV
+        target_col: Target column name (default: "target")
         competition_name: Kaggle competition name
         n_trials_lightgbm: Number of Optuna trials for LightGBM
         n_trials_lstm: Number of Optuna trials for LSTM
@@ -346,19 +368,27 @@ def hull_pipeline_flow(
     """
     logger = get_run_logger()
     logger.info("Starting Hull Tactical Market Prediction Pipeline")
+    logger.info(f"Using target column: {target_col}")
     
     # Step 1: Extract features
     logger.info("Step 1: Extracting features...")
-    feature_result = extract_features_task(train_file=train_file, test_file=test_file, cache=True)
+    feature_result = extract_features_task(
+        train_file=train_file, 
+        test_file=test_file, 
+        target_col=target_col,
+        cache=True
+    )
     
     # Step 2 & 3: Train models (can run in parallel)
     logger.info("Step 2-3: Training models...")
     lightgbm_result = train_lightgbm_task(
         features_file="data/processed/train_features.csv",
+        target_col=target_col,
         n_trials=n_trials_lightgbm
     )
     lstm_result = train_lstm_task(
         features_file="data/processed/train_features.csv",
+        target_col=target_col,
         n_trials=n_trials_lstm
     )
     
@@ -366,6 +396,7 @@ def hull_pipeline_flow(
     logger.info("Step 4: Running backtesting...")
     backtest_result = backtest_task(
         features_file="data/processed/train_features.csv",
+        target_col=target_col,
         lightgbm_model=lightgbm_result.get("model_path"),
         lstm_model=lstm_result.get("model_path")
     )

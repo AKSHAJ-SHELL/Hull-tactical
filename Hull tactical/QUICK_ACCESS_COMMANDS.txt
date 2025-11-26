@@ -1,0 +1,300 @@
+================================================================================
+QUICK ACCESS COMMANDS - Hull Tactical Pipeline
+================================================================================
+
+This file contains useful commands to quickly access training results, logs, 
+and artifacts from the pipeline.
+
+================================================================================
+RUNNING THE PIPELINE
+================================================================================
+
+# Basic Pipeline Run (Single Execution)
+python pipeline.py --train_file "data/raw/train (2).csv" --test_file "data/raw/test (2).csv" --target_col forward_returns
+
+# Pipeline Run with Custom Target Column
+python pipeline.py --train_file "data/raw/train.csv" --test_file "data/raw/test.csv" --target_col your_target_column
+
+# Pipeline Run with Auto-detected Files (if train.csv and test.csv exist in data/raw/)
+python pipeline.py --target_col forward_returns
+
+# Pipeline Run - Skip Training (use existing models)
+python pipeline.py --train_file "data/raw/train (2).csv" --test_file "data/raw/test (2).csv" --target_col forward_returns --skip_training
+
+# Pipeline Run - Skip Backtesting
+python pipeline.py --train_file "data/raw/train (2).csv" --test_file "data/raw/test (2).csv" --target_col forward_returns --skip_backtest
+
+# Pipeline Run - Skip Kaggle Submission
+python pipeline.py --train_file "data/raw/train (2).csv" --test_file "data/raw/test (2).csv" --target_col forward_returns --skip_submission
+
+# Pipeline Run - All Steps (default)
+python pipeline.py --train_file "data/raw/train (2).csv" --test_file "data/raw/test (2).csv" --target_col forward_returns
+
+================================================================================
+CONTINUOUS TRAINING COMMANDS
+================================================================================
+
+# Test Continuous Training (Single Iteration)
+python scripts/continuous_training.py --train_file "data/raw/train (2).csv" --target_col forward_returns --single_iteration
+
+# Run Continuous Training (Retrains every 24 hours)
+python scripts/continuous_training.py --train_file "data/raw/train (2).csv" --target_col forward_returns
+
+# Custom Continuous Training (12 hour intervals, 0.5% improvement threshold)
+python scripts/continuous_training.py --train_file "data/raw/train (2).csv" --test_file "data/raw/test (2).csv" --target_col forward_returns --retrain_interval 12 --min_improvement 0.005
+
+# Continuous Training with Max Iterations
+python scripts/continuous_training.py --train_file "data/raw/train (2).csv" --target_col forward_returns --max_iterations 100
+
+# View Continuous Training State
+Get-Content artifacts/continuous_training_state.json | ConvertFrom-Json | ConvertTo-Json -Depth 10
+
+================================================================================
+INDIVIDUAL SCRIPT COMMANDS
+================================================================================
+
+# Extract Features Only
+python scripts/extract_features.py --train_file "data/raw/train (2).csv" --test_file "data/raw/test (2).csv" --target_col forward_returns
+
+# Extract Features with Caching
+python scripts/extract_features.py --train_file "data/raw/train (2).csv" --test_file "data/raw/test (2).csv" --target_col forward_returns --cache
+
+# Train LightGBM Only
+python scripts/train_lightgbm.py --features_file "data/processed/train_features.csv" --target_col forward_returns --n_trials 50
+
+# Train LSTM Only
+python scripts/train_lstm.py --features_file "data/processed/train_features.csv" --target_col forward_returns --n_trials 30
+
+# Run Backtesting Only
+python scripts/backtest.py --features_file "data/processed/train_features.csv" --target_col forward_returns --lightgbm_model models/lightgbm/lightgbm_*.txt --lstm_model models/lstm/lstm_*.pth
+
+# Generate Predictions Only
+python scripts/predict.py --test_features_file "data/processed/test_features.csv" --lightgbm_model models/lightgbm/lightgbm_*.txt --lstm_model models/lstm/lstm_*.pth
+
+# Submit to Kaggle
+python scripts/submit_kaggle.py --submission_file artifacts/submissions/submission.csv --competition hull-tactical-market-prediction
+
+================================================================================
+SHELL SCRIPT COMMANDS
+================================================================================
+
+# Run Full Pipeline via Shell Script (Linux/Mac)
+bash run.sh
+
+# Run Full Pipeline via Shell Script (Windows - requires Git Bash or WSL)
+bash run.sh
+
+================================================================================
+VIEWING TRAINING RESULTS
+================================================================================
+
+# View latest LightGBM training results (Windows PowerShell)
+Get-Content models/lightgbm/training_results_*.json | ConvertFrom-Json | ConvertTo-Json -Depth 10
+
+# View latest LightGBM training results (Linux/Mac)
+cat models/lightgbm/training_results_*.json | python -m json.tool
+
+# View specific training results file
+Get-Content models/lightgbm/training_results_20251125_182548.json
+
+# View latest LSTM training results (Windows PowerShell)
+Get-Content models/lstm/training_results_*.json | ConvertFrom-Json | ConvertTo-Json -Depth 10
+
+# View latest LSTM training results (Linux/Mac)
+cat models/lstm/training_results_*.json | python -m json.tool
+
+================================================================================
+VIEWING ARTIFACT MANIFEST
+================================================================================
+
+# View all versioned artifacts (Windows PowerShell)
+Get-Content artifacts/version_manifest.json | ConvertFrom-Json | ConvertTo-Json -Depth 10
+
+# View all versioned artifacts (Linux/Mac)
+cat artifacts/version_manifest.json | python -m json.tool
+
+# Pretty print JSON (requires Python)
+python -c "import json; print(json.dumps(json.load(open('artifacts/version_manifest.json')), indent=2))"
+
+================================================================================
+VIEWING BACKTEST RESULTS
+================================================================================
+
+# List all backtest directories (Windows PowerShell)
+Get-ChildItem artifacts/backtests/ -Directory | Sort-Object LastWriteTime -Descending
+
+# List all backtest directories (Linux/Mac)
+ls -lt artifacts/backtests/ | head -10
+
+# View latest backtest results (Windows PowerShell)
+$latest = Get-ChildItem artifacts/backtests/ -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+Get-Content "$latest/backtest_results.json" | ConvertFrom-Json | ConvertTo-Json -Depth 10
+
+# View latest backtest results (Linux/Mac)
+ls -t artifacts/backtests/ | head -1 | xargs -I {} cat artifacts/backtests/{}/backtest_results.json | python -m json.tool
+
+================================================================================
+VIEWING LOGS
+================================================================================
+
+# View latest pipeline log (Windows PowerShell)
+Get-Content artifacts/logs/pipeline_*.log -Tail 50
+
+# View latest pipeline log (Linux/Mac)
+tail -50 artifacts/logs/pipeline_*.log
+
+# Follow latest log in real-time (Windows PowerShell)
+Get-Content artifacts/logs/pipeline_*.log -Wait -Tail 20
+
+# Follow latest log in real-time (Linux/Mac)
+tail -f artifacts/logs/pipeline_*.log
+
+# View all logs sorted by date (Windows PowerShell)
+Get-ChildItem artifacts/logs/*.log | Sort-Object LastWriteTime -Descending
+
+# View all logs sorted by date (Linux/Mac)
+ls -lt artifacts/logs/*.log
+
+================================================================================
+VIEWING MODELS
+================================================================================
+
+# List all LightGBM models (Windows PowerShell)
+Get-ChildItem models/lightgbm/*.txt | Sort-Object LastWriteTime -Descending
+
+# List all LightGBM models (Linux/Mac)
+ls -lt models/lightgbm/*.txt
+
+# List all LSTM models (Windows PowerShell)
+Get-ChildItem models/lstm/*.pth | Sort-Object LastWriteTime -Descending
+
+# List all LSTM models (Linux/Mac)
+ls -lt models/lstm/*.pth
+
+# View model metadata (Windows PowerShell)
+Get-Content models/lightgbm/lightgbm_*_metadata.json | ConvertFrom-Json | ConvertTo-Json -Depth 10
+
+# View model metadata (Linux/Mac)
+cat models/lightgbm/lightgbm_*_metadata.json | python -m json.tool
+
+================================================================================
+VIEWING PREDICTIONS/SUBMISSIONS
+================================================================================
+
+# View latest submission file (Windows PowerShell)
+Get-Content artifacts/submissions/submission.csv | Select-Object -First 20
+
+# View latest submission file (Linux/Mac)
+head -20 artifacts/submissions/submission.csv
+
+# Count predictions in submission (Windows PowerShell)
+(Get-Content artifacts/submissions/submission.csv | Measure-Object -Line).Lines
+
+# Count predictions in submission (Linux/Mac)
+wc -l artifacts/submissions/submission.csv
+
+# View submission statistics (Windows PowerShell)
+$sub = Import-Csv artifacts/submissions/submission.csv
+$sub.target | Measure-Object -Average -Minimum -Maximum -Sum
+
+================================================================================
+QUICK METRICS SUMMARY
+================================================================================
+
+# Extract key metrics from training results (Windows PowerShell)
+$results = Get-Content models/lightgbm/training_results_*.json | ConvertFrom-Json
+Write-Host "Best CV Sharpe: $($results.best_score)"
+Write-Host "Best Learning Rate: $($results.best_params.learning_rate)"
+Write-Host "Best Max Depth: $($results.best_params.max_depth)"
+Write-Host "Number of Features: $($results.n_features)"
+Write-Host "Number of Samples: $($results.n_samples)"
+
+# Extract top 10 feature importance (Windows PowerShell)
+$results = Get-Content models/lightgbm/training_results_*.json | ConvertFrom-Json
+$results.feature_importance | Sort-Object importance -Descending | Select-Object -First 10 | Format-Table
+
+================================================================================
+DIRECTORY STRUCTURE
+================================================================================
+
+# View project structure (Windows PowerShell)
+tree /F /A
+
+# View project structure (Linux/Mac)
+tree -L 3
+
+# List all directories (Windows PowerShell)
+Get-ChildItem -Directory -Recurse | Select-Object FullName
+
+# List all directories (Linux/Mac)
+find . -type d | head -20
+
+================================================================================
+CLEANUP COMMANDS
+================================================================================
+
+# Remove old logs (keep last 10) - Windows PowerShell
+Get-ChildItem artifacts/logs/*.log | Sort-Object LastWriteTime -Descending | Select-Object -Skip 10 | Remove-Item
+
+# Remove old logs (keep last 10) - Linux/Mac
+ls -t artifacts/logs/*.log | tail -n +11 | xargs rm
+
+# Remove old backtest directories (keep last 5) - Windows PowerShell
+Get-ChildItem artifacts/backtests/ -Directory | Sort-Object LastWriteTime -Descending | Select-Object -Skip 5 | Remove-Item -Recurse
+
+# Remove old backtest directories (keep last 5) - Linux/Mac
+ls -td artifacts/backtests/*/ | tail -n +6 | xargs rm -rf
+
+================================================================================
+API AND DASHBOARD COMMANDS
+================================================================================
+
+# Start Flask API Server
+python api/app.py
+
+# Start Flask API Server on Custom Port
+python api/app.py --port 8080
+
+# Run Streamlit Dashboard
+streamlit run dashboard/dashboard.py
+
+# Run Streamlit Dashboard on Custom Port
+streamlit run dashboard/dashboard.py --server.port 8502
+
+# Check Flask API Health (Windows PowerShell)
+Invoke-WebRequest -Uri http://localhost:5000/health -Method GET
+
+# Check Flask API Health (Linux/Mac)
+curl http://localhost:5000/health
+
+# Get Latest Metrics from API (Windows PowerShell)
+Invoke-WebRequest -Uri http://localhost:5000/metrics -Method GET | Select-Object -ExpandProperty Content
+
+# Get Latest Metrics from API (Linux/Mac)
+curl http://localhost:5000/metrics
+
+# Make Single Prediction via API (Windows PowerShell)
+$body = @{features=@{feature1=1.0;feature2=2.0}} | ConvertTo-Json
+Invoke-WebRequest -Uri http://localhost:5000/predict -Method POST -Body $body -ContentType "application/json"
+
+# Make Single Prediction via API (Linux/Mac)
+curl -X POST http://localhost:5000/predict -H "Content-Type: application/json" -d '{"features": {"feature1": 1.0, "feature2": 2.0}}'
+
+# Make Batch Prediction via API (Windows PowerShell)
+$body = @{features_list=@(@{feature1=1.0;feature2=2.0},@{feature1=1.5;feature2=2.5})} | ConvertTo-Json
+Invoke-WebRequest -Uri http://localhost:5000/predict_batch -Method POST -Body $body -ContentType "application/json"
+
+# Make Batch Prediction via API (Linux/Mac)
+curl -X POST http://localhost:5000/predict_batch -H "Content-Type: application/json" -d '{"features_list": [{"feature1": 1.0, "feature2": 2.0}, {"feature1": 1.5, "feature2": 2.5}]}'
+
+================================================================================
+NOTES
+================================================================================
+
+- All paths are relative to the project root directory
+- Replace wildcards (*) with specific filenames for exact matches
+- PowerShell commands work on Windows
+- Linux/Mac commands work on Unix-like systems
+- JSON pretty-printing requires Python to be installed
+
+================================================================================

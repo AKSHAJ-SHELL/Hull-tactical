@@ -233,18 +233,20 @@ def get_metrics():
         latest_backtest = versioner.get_latest_version("backtest")
         backtest_metrics = latest_backtest.get("metadata", {}) if latest_backtest else {}
         
-        # Get model versions
+        # Get model versions (filter by type to get correct models)
+        all_models = versioner.list_versions("model")
         model_versions = {
-            "lightgbm": versioner.get_latest_version("model"),
+            "lightgbm": None,
             "lstm": None
         }
         
-        # Find LSTM model
-        all_models = versioner.list_versions("model")
+        # Find latest LightGBM and LSTM models
         for model in all_models:
-            if model.get("metadata", {}).get("type") == "lstm":
+            model_type = model.get("metadata", {}).get("type")
+            if model_type == "lightgbm" and model_versions["lightgbm"] is None:
+                model_versions["lightgbm"] = model
+            elif model_type == "lstm" and model_versions["lstm"] is None:
                 model_versions["lstm"] = model
-                break
         
         return jsonify({
             "backtest_metrics": backtest_metrics,

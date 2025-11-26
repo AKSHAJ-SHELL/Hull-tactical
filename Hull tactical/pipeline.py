@@ -77,7 +77,7 @@ class PipelineOrchestrator:
                 check=True
             )
             
-            logger.info(f"✓ {description or script_name} completed successfully")
+            logger.info(f"[OK] {description or script_name} completed successfully")
             
             return {
                 "status": "success",
@@ -87,11 +87,11 @@ class PipelineOrchestrator:
             }
             
         except subprocess.CalledProcessError as e:
-            logger.error(f"✗ {description or script_name} failed")
+            logger.error(f"[FAILED] {description or script_name} failed")
             logger.error(f"Error output: {e.stderr}")
             raise
         except Exception as e:
-            logger.error(f"✗ {description or script_name} error: {e}")
+            logger.error(f"[ERROR] {description or script_name} error: {e}")
             raise
     
     def run_pipeline(
@@ -203,24 +203,28 @@ class PipelineOrchestrator:
             
             predict_args = ["--test_features_file", "data/processed/test_features.csv"]
             
-            # Try to find latest models
+            # Try to find best models based on backtest performance
             if not skip_training:
                 from utils.versioning import get_versioner
                 versioner = get_versioner()
-                model_versions = versioner.list_versions("model")
                 
-                lgb_model = None
-                lstm_model = None
-                for model in model_versions:
-                    if model.get("metadata", {}).get("type") == "lightgbm" and not lgb_model:
-                        lgb_model = model["path"]
-                    elif model.get("metadata", {}).get("type") == "lstm" and not lstm_model:
-                        lstm_model = model["path"]
+                # Get best models based on backtest Sharpe ratio
+                best_models = versioner.get_best_models(metric_key="sharpe_ratio")
+                
+                lgb_model = best_models.get("lightgbm")
+                lstm_model = best_models.get("lstm")
                 
                 if lgb_model:
+                    logger.info(f"Using best LightGBM model: {lgb_model}")
                     predict_args.extend(["--lightgbm_model", lgb_model])
+                else:
+                    logger.warning("No LightGBM model found")
+                
                 if lstm_model:
+                    logger.info(f"Using best LSTM model: {lstm_model}")
                     predict_args.extend(["--lstm_model", lstm_model])
+                else:
+                    logger.warning("No LSTM model found")
             
             self.results["prediction"] = self.run_script(
                 "predict.py",
@@ -256,7 +260,7 @@ class PipelineOrchestrator:
             
             logger.info("\nPipeline Summary:")
             for step, result in self.results.items():
-                status = "✓" if result.get("status") == "success" else "✗"
+                status = "[OK]" if result.get("status") == "success" else "[FAILED]"
                 logger.info(f"  {status} {step}")
             
             return self.results

@@ -464,12 +464,40 @@ def main():
         with open(results_file, 'w') as f:
             json.dump(results_to_save, f, indent=2)
         
-        # Register artifact
+        # Extract model versions from paths for tracking
+        lightgbm_version = None
+        lstm_version = None
+        
+        if args.lightgbm_model:
+            # Try to extract version from model path or metadata
+            try:
+                lgb_metadata = load_lightgbm_metadata(args.lightgbm_model)
+                if lgb_metadata:
+                    lightgbm_version = lgb_metadata.get("version")
+            except:
+                pass
+        
+        if args.lstm_model:
+            # Try to extract version from model path or metadata
+            try:
+                lstm_metadata = load_pytorch_metadata(args.lstm_model)
+                if lstm_metadata:
+                    lstm_version = lstm_metadata.get("version")
+            except:
+                pass
+        
+        # Register artifact with model versions in metadata
+        backtest_metadata = results['overall_metrics'].copy()
+        if lightgbm_version:
+            backtest_metadata['lightgbm_version'] = lightgbm_version
+        if lstm_version:
+            backtest_metadata['lstm_version'] = lstm_version
+        
         versioner.register_artifact(
             "backtest",
             str(results_file),
             version,
-            results['overall_metrics']
+            backtest_metadata
         )
         
         logger.info(f"Backtest completed. Results saved to {output_dir}")

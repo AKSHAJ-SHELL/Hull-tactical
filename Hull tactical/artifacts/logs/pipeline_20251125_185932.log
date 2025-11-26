@@ -1,0 +1,57 @@
+2025-11-25 18:59:32,704 - __main__ - INFO - ================================================================================
+2025-11-25 18:59:32,705 - __main__ - INFO - Starting Hull Tactical Market Prediction Pipeline
+2025-11-25 18:59:32,705 - __main__ - INFO - ================================================================================
+2025-11-25 18:59:32,705 - __main__ - INFO - 
+================================================================================
+2025-11-25 18:59:32,705 - __main__ - INFO - STEP 1: Feature Extraction
+2025-11-25 18:59:32,705 - __main__ - INFO - ================================================================================
+2025-11-25 18:59:32,705 - __main__ - INFO - Running: Feature Extraction
+2025-11-25 18:59:33,326 - __main__ - INFO - [OK] Feature Extraction completed successfully
+2025-11-25 18:59:33,326 - __main__ - INFO - 
+================================================================================
+2025-11-25 18:59:33,326 - __main__ - INFO - STEP 2: LightGBM Training
+2025-11-25 18:59:33,326 - __main__ - INFO - ================================================================================
+2025-11-25 18:59:33,326 - __main__ - INFO - Running: LightGBM Training
+2025-11-25 19:01:30,093 - __main__ - INFO - [OK] LightGBM Training completed successfully
+2025-11-25 19:01:30,094 - __main__ - INFO - 
+================================================================================
+2025-11-25 19:01:30,094 - __main__ - INFO - STEP 3: LSTM Training
+2025-11-25 19:01:30,094 - __main__ - INFO - ================================================================================
+2025-11-25 19:01:30,094 - __main__ - INFO - Running: LSTM Training
+2025-11-25 20:26:36,457 - __main__ - INFO - [OK] LSTM Training completed successfully
+2025-11-25 20:26:36,458 - __main__ - INFO - 
+================================================================================
+2025-11-25 20:26:36,458 - __main__ - INFO - STEP 4: Backtesting
+2025-11-25 20:26:36,458 - __main__ - INFO - ================================================================================
+2025-11-25 20:26:36,477 - __main__ - INFO - Running: Backtesting
+2025-11-25 20:26:37,666 - __main__ - ERROR - [FAILED] Backtesting failed
+2025-11-25 20:26:37,666 - __main__ - ERROR - Error output: Traceback (most recent call last):
+  File "C:\Users\vijay\Hull tactical\scripts\backtest.py", line 16, in <module>
+    import seaborn as sns
+ModuleNotFoundError: No module named 'seaborn'
+
+2025-11-25 20:26:37,666 - __main__ - ERROR - 
+Pipeline failed: Command '['C:\\Python313\\python.exe', 'scripts\\backtest.py', '--features_file', 'data/processed/train_features.csv', '--target_col', 'forward_returns', '--lightgbm_model', 'models\\lightgbm\\lightgbm_20251125_190129.txt', '--lstm_model', 'models\\lstm\\lstm_20251125_202635.pth']' returned non-zero exit status 1.
+Traceback (most recent call last):
+  File "C:\Users\vijay\Hull tactical\pipeline.py", line 191, in run_pipeline
+    self.results["backtesting"] = self.run_script(
+                                  ~~~~~~~~~~~~~~~^
+        "backtest.py",
+        ^^^^^^^^^^^^^^
+        backtest_args,
+        ^^^^^^^^^^^^^^
+        "Backtesting"
+        ^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\vijay\Hull tactical\pipeline.py", line 73, in run_script
+    result = subprocess.run(
+        cmd,
+    ...<2 lines>...
+        check=True
+    )
+  File "C:\Python313\Lib\subprocess.py", line 577, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['C:\\Python313\\python.exe', 'scripts\\backtest.py', '--features_file', 'data/processed/train_features.csv', '--target_col', 'forward_returns', '--lightgbm_model', 'models\\lightgbm\\lightgbm_20251125_190129.txt', '--lstm_model', 'models\\lstm\\lstm_20251125_202635.pth']' returned non-zero exit status 1.
+2025-11-25 20:26:37,674 - __main__ - ERROR - Pipeline execution failed: Command '['C:\\Python313\\python.exe', 'scripts\\backtest.py', '--features_file', 'data/processed/train_features.csv', '--target_col', 'forward_returns', '--lightgbm_model', 'models\\lightgbm\\lightgbm_20251125_190129.txt', '--lstm_model', 'models\\lstm\\lstm_20251125_202635.pth']' returned non-zero exit status 1.

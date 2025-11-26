@@ -147,6 +147,101 @@ class ArtifactVersioner:
         entries.sort(key=lambda x: x["timestamp"], reverse=True)
         return entries
     
+    def get_best_models(self, metric_key: str = "sharpe_ratio") -> Dict[str, Optional[str]]:
+        """
+        Get the best models based on backtest performance metrics.
+        
+        This function finds models that were used in the best-performing backtest
+        (highest Sharpe ratio by default) and returns their paths.
+        
+        Args:
+            metric_key: Key in backtest metadata to use for ranking (default: "sharpe_ratio")
+            
+        Returns:
+            Dictionary with "lightgbm" and "lstm" keys containing model paths or None
+        """
+        best_models = {"lightgbm": None, "lstm": None}
+        
+        # Get all backtest results
+        backtests = self.list_versions("backtest")
+        if not backtests:
+            logger.warning("No backtest results found. Using latest models instead.")
+            # Fallback to latest models
+            all_models = self.list_versions("model")
+            for model in all_models:
+                model_type = model.get("metadata", {}).get("type")
+                if model_type == "lightgbm" and not best_models["lightgbm"]:
+                    best_models["lightgbm"] = model["path"]
+                elif model_type == "lstm" and not best_models["lstm"]:
+                    best_models["lstm"] = model["path"]
+            return best_models
+        
+        # Find backtest with best metric
+        best_backtest = None
+        best_metric_value = float('-inf')
+        
+        for backtest in backtests:
+            metadata = backtest.get("metadata", {})
+            metric_value = metadata.get(metric_key, float('-inf'))
+            if metric_value > best_metric_value:
+                best_metric_value = metric_value
+                best_backtest = backtest
+        
+        if not best_backtest:
+            logger.warning("No valid backtest found. Using latest models instead.")
+            # Fallback to latest models
+            all_models = self.list_versions("model")
+            for model in all_models:
+                model_type = model.get("metadata", {}).get("type")
+                if model_type == "lightgbm" and not best_models["lightgbm"]:
+                    best_models["lightgbm"] = model["path"]
+                elif model_type == "lstm" and not best_models["lstm"]:
+                    best_models["lstm"] = model["path"]
+            return best_models
+        
+        logger.info(f"Best backtest found with {metric_key}: {best_metric_value:.4f}")
+        
+        # Extract model paths from best backtest metadata
+        # Backtest metadata should contain model versions or paths
+        backtest_metadata = best_backtest.get("metadata", {})
+        
+        # Try to find models used in this backtest
+        # First, try to get model versions from backtest metadata
+        lgb_version = backtest_metadata.get("lightgbm_version")
+        lstm_version = backtest_metadata.get("lstm_version")
+        
+        # If versions are stored, find corresponding model paths
+        all_models = self.list_versions("model")
+        
+        if lgb_version:
+            for model in all_models:
+                if (model.get("version") == lgb_version and 
+                    model.get("metadata", {}).get("type") == "lightgbm"):
+                    best_models["lightgbm"] = model["path"]
+                    break
+        
+        if lstm_version:
+            for model in all_models:
+                if (model.get("version") == lstm_version and 
+                    model.get("metadata", {}).get("type") == "lstm"):
+                    best_models["lstm"] = model["path"]
+                    break
+        
+        # If model versions not found in backtest metadata, use latest models of each type
+        if not best_models["lightgbm"]:
+            for model in all_models:
+                if model.get("metadata", {}).get("type") == "lightgbm":
+                    best_models["lightgbm"] = model["path"]
+                    break
+        
+        if not best_models["lstm"]:
+            for model in all_models:
+                if model.get("metadata", {}).get("type") == "lstm":
+                    best_models["lstm"] = model["path"]
+                    break
+        
+        return best_models
+    
     def cleanup_old_versions(self, artifact_type: str, keep_n: int = 5):
         """
         Remove old versions, keeping only the N most recent.

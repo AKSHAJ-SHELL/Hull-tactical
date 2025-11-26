@@ -1,0 +1,52 @@
+2025-11-24 22:14:15,408 - __main__ - INFO - ================================================================================
+2025-11-24 22:14:15,409 - __main__ - INFO - Starting Hull Tactical Market Prediction Pipeline
+2025-11-24 22:14:15,409 - __main__ - INFO - ================================================================================
+2025-11-24 22:14:15,409 - __main__ - INFO - 
+================================================================================
+2025-11-24 22:14:15,409 - __main__ - INFO - STEP 1: Feature Extraction
+2025-11-24 22:14:15,409 - __main__ - INFO - ================================================================================
+2025-11-24 22:14:15,410 - __main__ - INFO - Running: Feature Extraction
+2025-11-24 22:14:16,575 - __main__ - ERROR - Error output: 2025-11-24 22:14:16,377 - __main__ - INFO - Loading training data...
+2025-11-24 22:14:16,377 - utils.data_loader - INFO - Loading training data from data/raw/train (2).csv
+2025-11-24 22:14:16,489 - utils.data_loader - WARNING - Training data missing 'target' column. Assuming regression task.
+2025-11-24 22:14:16,492 - utils.data_loader - WARNING - Columns with >50% missing values: {'E7': 77.25307615563685, 'M1': 61.48985700033256, 'M13': 61.41226028156523, 'M14': 61.41226028156523, 'M6': 55.90289324908547, 'S3': 63.55171267043565, 'V10': 67.05465026050327, 'V9': 50.315929497838376}
+2025-11-24 22:14:16,494 - utils.data_loader - INFO - Loaded 9021 training samples with 98 columns
+2025-11-24 22:14:16,494 - __main__ - INFO - Extracting features from training data...
+2025-11-24 22:14:16,494 - __main__ - INFO - Starting feature extraction...
+2025-11-24 22:14:16,495 - __main__ - ERROR - Feature extraction failed: Price column 'close' not found in data
+Traceback (most recent call last):
+  File "C:\Users\vijay\Hull tactical\scripts\extract_features.py", line 209, in main
+    train_features = extract_features(
+        train_df,
+    ...<4 lines>...
+        date_col=args.date_col
+    )
+  File "C:\Users\vijay\Hull tactical\scripts\extract_features.py", line 66, in extract_features
+    raise ValueError(f"Price column '{price_col}' not found in data")
+ValueError: Price column 'close' not found in data
+
+2025-11-24 22:14:16,575 - __main__ - ERROR - 
+Pipeline failed: Command '['C:\\Python313\\python.exe', 'scripts\\extract_features.py', '--cache', '--train_file', 'data/raw/train (2).csv', '--test_file', 'data/raw/test (2).csv']' returned non-zero exit status 1.
+Traceback (most recent call last):
+  File "C:\Users\vijay\Hull tactical\pipeline.py", line 135, in run_pipeline
+    self.results["feature_extraction"] = self.run_script(
+                                         ~~~~~~~~~~~~~~~^
+        "extract_features.py",
+        ^^^^^^^^^^^^^^^^^^^^^^
+        extract_args,
+        ^^^^^^^^^^^^^
+        "Feature Extraction"
+        ^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\vijay\Hull tactical\pipeline.py", line 73, in run_script
+    result = subprocess.run(
+        cmd,
+    ...<2 lines>...
+        check=True
+    )
+  File "C:\Python313\Lib\subprocess.py", line 577, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['C:\\Python313\\python.exe', 'scripts\\extract_features.py', '--cache', '--train_file', 'data/raw/train (2).csv', '--test_file', 'data/raw/test (2).csv']' returned non-zero exit status 1.
+2025-11-24 22:14:16,576 - __main__ - ERROR - Pipeline execution failed: Command '['C:\\Python313\\python.exe', 'scripts\\extract_features.py', '--cache', '--train_file', 'data/raw/train (2).csv', '--test_file', 'data/raw/test (2).csv']' returned non-zero exit status 1.

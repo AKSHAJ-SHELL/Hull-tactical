@@ -1,0 +1,262 @@
+{
+  "feature": [
+    {
+      "version": "20251125_182339",
+      "path": "data\\processed\\train_features.csv",
+      "timestamp": "2025-11-25T18:23:39.200009",
+      "metadata": {
+        "type": "train",
+        "n_samples": 9021,
+        "n_features": 107
+      }
+    },
+    {
+      "version": "20251125_182339",
+      "path": "data\\processed\\test_features.csv",
+      "timestamp": "2025-11-25T18:23:39.211198",
+      "metadata": {
+        "type": "test",
+        "n_samples": 10,
+        "n_features": 108
+      }
+    }
+  ],
+  "model": [
+    {
+      "version": "20251125_182548",
+      "path": "models\\lightgbm\\lightgbm_20251125_182548.txt",
+      "timestamp": "2025-11-25T18:25:48.439084",
+      "metadata": {
+        "type": "lightgbm",
+        "version": "20251125_182548",
+        "best_params": {
+          "num_leaves": 158,
+          "learning_rate": 0.010148446232477635,
+          "feature_fraction": 0.6547418333020785,
+          "bagging_fraction": 0.6487550539569625,
+          "bagging_freq": 5,
+          "min_child_samples": 92,
+          "max_depth": 10,
+          "reg_alpha": 9.879192474391058,
+          "reg_lambda": 5.126007749802285,
+          "num_boost_round": 272
+        },
+        "best_score": 2.941606189778793,
+        "n_features": 106,
+        "n_samples": 9021,
+        "feature_importance": [
+          {
+            "feature": "market_forward_excess_returns",
+            "importance": 5.796817456419376
+          },
+          {
+            "feature": "date_id",
+            "importance": 0.0
+          },
+          {
+            "feature": "D2",
+            "importance": 0.0
+          },
+          {
+            "feature": "D3",
+            "importance": 0.0
+          },
+          {
+            "feature": "D4",
+            "importance": 0.0
+          },
+          {
+            "feature": "D5",
+            "importance": 0.0
+          },
+          {
+            "feature": "D6",
+            "importance": 0.0
+          },
+          {
+            "feature": "D7",
+            "importance": 0.0
+          },
+          {
+            "feature": "D8",
+            "importance": 0.0
+          },
+          {
+            "feature": "D1",
+            "importance": 0.0
+          },
+          {
+            "feature": "E1",
+            "importance": 0.0
+          },
+          {
+            "feature": "E10",
+            "importance": 0.0
+          },
+          {
+            "feature": "E11",
+            "importance": 0.0
+          },
+          {
+            "feature": "E12",
+            "importance": 0.0
+          },
+          {
+            "feature": "E13",
+            "importance": 0.0
+          },
+          {
+            "feature": "E14",
+            "importance": 0.0
+          },
+          {
+            "feature": "E15",
+            "importance": 0.0
+          },
+          {
+            "feature": "E16",
+            "importance": 0.0
+          },
+          {
+            "feature": "E17",
+            "importance": 0.0
+          },
+          {
+            "feature": "E18",
+            "importance": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "version": "20251125_190129",
+      "path": "models\\lightgbm\\lightgbm_20251125_190129.txt",
+      "timestamp": "2025-11-25T19:01:29.485168",
+      "metadata": {
+        "type": "lightgbm",
+        "version": "20251125_190129",
+        "best_params": {
+          "num_leaves": 158,
+          "learning_rate": 0.010148446232477635,
+          "feature_fraction": 0.6547418333020785,
+          "bagging_fraction": 0.6487550539569625,
+          "bagging_freq": 5,
+          "min_child_samples": 92,
+          "max_depth": 10,
+          "reg_alpha": 9.879192474391058,
+          "reg_lambda": 5.126007749802285,
+          "num_boost_round": 272
+        },
+        "best_score": 2.941606189778793,
+        "n_features": 106,
+        "n_samples": 9021,
+        "feature_importance": [
+          {
+            "feature": "market_forward_excess_returns",
+            "importance": 5.796817456419376
+          },
+          {
+            "feature": "date_id",
+            "importance": 0.0
+          },
+          {
+            "feature": "D2",
+            "importance": 0.0
+          },
+          {
+            "feature": "D3",
+            "importance": 0.0
+          },
+          {
+            "feature": "D4",
+            "importance": 0.0
+          },
+          {
+            "feature": "D5",
+            "importance": 0.0
+          },
+          {
+            "feature": "D6",
+            "importance": 0.0
+          },
+          {
+            "feature": "D7",
+            "importance": 0.0
+          },
+          {
+            "feature": "D8",
+            "importance": 0.0
+          },
+          {
+            "feature": "D1",
+            "importance": 0.0
+          },
+          {
+            "feature": "E1",
+            "importance": 0.0
+          },
+          {
+            "feature": "E10",
+            "importance": 0.0
+          },
+          {
+            "feature": "E11",
+            "importance": 0.0
+          },
+          {
+            "feature": "E12",
+            "importance": 0.0
+          },
+          {
+            "feature": "E13",
+            "importance": 0.0
+          },
+          {
+            "feature": "E14",
+            "importance": 0.0
+          },
+          {
+            "feature": "E15",
+            "importance": 0.0
+          },
+          {
+            "feature": "E16",
+            "importance": 0.0
+          },
+          {
+            "feature": "E17",
+            "importance": 0.0
+          },
+          {
+            "feature": "E18",
+            "importance": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "version": "20251125_202635",
+      "path": "models\\lstm\\lstm_20251125_202635.pth",
+      "timestamp": "2025-11-25T20:26:35.423173",
+      "metadata": {
+        "type": "lstm",
+        "version": "20251125_202635",
+        "best_params": {
+          "hidden_size": 116,
+          "num_layers": 3,
+          "dropout": 0.39279757672456206,
+          "learning_rate": 0.0015751320499779737,
+          "batch_size": 32,
+          "epochs": 88
+        },
+        "best_score": 1.2981984718463075,
+        "n_features": 106,
+        "n_samples": 9021,
+        "sequence_length": 60,
+        "input_size": 106,
+        "hidden_size": 116,
+        "num_layers": 3
+      }
+    }
+  ]
+}

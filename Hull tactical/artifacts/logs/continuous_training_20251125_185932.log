@@ -1,0 +1,25 @@
+2025-11-25 18:59:32,633 - __main__ - INFO - Running single training iteration...
+2025-11-25 18:59:32,633 - __main__ - INFO - 
+================================================================================
+2025-11-25 18:59:32,634 - __main__ - INFO - Training Iteration #1
+2025-11-25 18:59:32,634 - __main__ - INFO - ================================================================================
+2025-11-25 18:59:32,634 - __main__ - INFO - Running pipeline: C:\Python313\python.exe C:\Users\vijay\Hull tactical\pipeline.py --train_file data/raw/train (2).csv --target_col forward_returns --skip_submission
+2025-11-25 20:26:37,689 - __main__ - ERROR - Training iteration failed: Command '['C:\\Python313\\python.exe', 'C:\\Users\\vijay\\Hull tactical\\pipeline.py', '--train_file', 'data/raw/train (2).csv', '--target_col', 'forward_returns', '--skip_submission']' returned non-zero exit status 1.
+Traceback (most recent call last):
+  File "C:\Users\vijay\Hull tactical\scripts\continuous_training.py", line 170, in _run_training_iteration
+    result = subprocess.run(
+        cmd,
+    ...<3 lines>...
+        cwd=str(Path(__file__).parent.parent)
+    )
+  File "C:\Python313\Lib\subprocess.py", line 577, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['C:\\Python313\\python.exe', 'C:\\Users\\vijay\\Hull tactical\\pipeline.py', '--train_file', 'data/raw/train (2).csv', '--target_col', 'forward_returns', '--skip_submission']' returned non-zero exit status 1.
+2025-11-25 20:26:37,699 - __main__ - INFO - 
+================================================================================
+2025-11-25 20:26:37,699 - __main__ - INFO - TRAINING SUMMARY
+2025-11-25 20:26:37,699 - __main__ - INFO - ================================================================================
+2025-11-25 20:26:37,699 - __main__ - INFO - Total Iterations: 0
+2025-11-25 20:26:37,700 - __main__ - INFO - Best Sharpe Ratio: -inf
+2025-11-25 20:26:37,700 - __main__ - INFO - Best Model Version: None

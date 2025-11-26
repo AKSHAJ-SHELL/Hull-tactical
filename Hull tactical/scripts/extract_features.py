@@ -61,65 +61,68 @@ def extract_features(
     logger.info("Starting feature extraction...")
     features_df = df.copy()
     
-    # Ensure we have required columns
-    if price_col not in df.columns:
-        raise ValueError(f"Price column '{price_col}' not found in data")
+    # Check if price column exists - if not, skip price-based features
+    has_price_col = price_col in df.columns
     
-    prices = df[price_col]
-    
-    # Technical Indicators
-    logger.info("Calculating technical indicators...")
-    
-    # RSI
-    features_df["rsi_14"] = calculate_rsi(prices, period=14)
-    features_df["rsi_7"] = calculate_rsi(prices, period=7)
-    features_df["rsi_21"] = calculate_rsi(prices, period=21)
-    
-    # MACD
-    if high_col in df.columns and low_col in df.columns:
-        macd_features = calculate_macd(prices)
-        features_df = pd.concat([features_df, macd_features], axis=1)
-    
-    # Bollinger Bands
-    bb_features = calculate_bollinger_bands(prices, period=20, num_std=2.0)
-    features_df = pd.concat([features_df, bb_features], axis=1)
-    
-    # ATR and ADX (if high/low available)
-    if high_col in df.columns and low_col in df.columns:
-        features_df["atr_14"] = calculate_atr(df[high_col], df[low_col], prices, period=14)
-        features_df["adx_14"] = calculate_adx(df[high_col], df[low_col], prices, period=14)
-    
-    # Hull Moving Average
-    features_df["hma_14"] = calculate_hull_moving_average(prices, period=14)
-    features_df["hma_21"] = calculate_hull_moving_average(prices, period=21)
-    features_df["hma_50"] = calculate_hull_moving_average(prices, period=50)
-    
-    # Price relative to HMA
-    features_df["price_hma_14_ratio"] = prices / features_df["hma_14"]
-    features_df["price_hma_21_ratio"] = prices / features_df["hma_21"]
-    
-    # Momentum Features
-    logger.info("Calculating momentum features...")
-    momentum_features = calculate_momentum_features(prices, periods=[1, 5, 10, 20, 60])
-    features_df = pd.concat([features_df, momentum_features], axis=1)
-    
-    # Volatility Features
-    logger.info("Calculating volatility features...")
-    vol_features = calculate_volatility_features(prices, periods=[5, 10, 20, 60])
-    features_df = pd.concat([features_df, vol_features], axis=1)
-    
-    # Lag Features
-    logger.info("Calculating lag features...")
-    lag_features = calculate_lag_features(prices, lags=[1, 5, 10, 20])
-    features_df = pd.concat([features_df, lag_features], axis=1)
-    
-    # Rolling Statistics
-    logger.info("Calculating rolling statistics...")
-    rolling_features = calculate_rolling_statistics(prices, window=20, stats=["mean", "std", "min", "max"])
-    features_df = pd.concat([features_df, rolling_features], axis=1)
-    
-    rolling_features_60 = calculate_rolling_statistics(prices, window=60, stats=["mean", "std"])
-    features_df = pd.concat([features_df, rolling_features_60], axis=1)
+    if has_price_col:
+        prices = df[price_col]
+        
+        # Technical Indicators
+        logger.info("Calculating technical indicators...")
+        
+        # RSI
+        features_df["rsi_14"] = calculate_rsi(prices, period=14)
+        features_df["rsi_7"] = calculate_rsi(prices, period=7)
+        features_df["rsi_21"] = calculate_rsi(prices, period=21)
+        
+        # MACD
+        if high_col in df.columns and low_col in df.columns:
+            macd_features = calculate_macd(prices)
+            features_df = pd.concat([features_df, macd_features], axis=1)
+        
+        # Bollinger Bands
+        bb_features = calculate_bollinger_bands(prices, period=20, num_std=2.0)
+        features_df = pd.concat([features_df, bb_features], axis=1)
+        
+        # ATR and ADX (if high/low available)
+        if high_col in df.columns and low_col in df.columns:
+            features_df["atr_14"] = calculate_atr(df[high_col], df[low_col], prices, period=14)
+            features_df["adx_14"] = calculate_adx(df[high_col], df[low_col], prices, period=14)
+        
+        # Hull Moving Average
+        features_df["hma_14"] = calculate_hull_moving_average(prices, period=14)
+        features_df["hma_21"] = calculate_hull_moving_average(prices, period=21)
+        features_df["hma_50"] = calculate_hull_moving_average(prices, period=50)
+        
+        # Price relative to HMA
+        features_df["price_hma_14_ratio"] = prices / features_df["hma_14"]
+        features_df["price_hma_21_ratio"] = prices / features_df["hma_21"]
+        
+        # Momentum Features
+        logger.info("Calculating momentum features...")
+        momentum_features = calculate_momentum_features(prices, periods=[1, 5, 10, 20, 60])
+        features_df = pd.concat([features_df, momentum_features], axis=1)
+        
+        # Volatility Features
+        logger.info("Calculating volatility features...")
+        vol_features = calculate_volatility_features(prices, periods=[5, 10, 20, 60])
+        features_df = pd.concat([features_df, vol_features], axis=1)
+        
+        # Lag Features
+        logger.info("Calculating lag features...")
+        lag_features = calculate_lag_features(prices, lags=[1, 5, 10, 20])
+        features_df = pd.concat([features_df, lag_features], axis=1)
+        
+        # Rolling Statistics
+        logger.info("Calculating rolling statistics...")
+        rolling_features = calculate_rolling_statistics(prices, window=20, stats=["mean", "std", "min", "max"])
+        features_df = pd.concat([features_df, rolling_features], axis=1)
+        
+        rolling_features_60 = calculate_rolling_statistics(prices, window=60, stats=["mean", "std"])
+        features_df = pd.concat([features_df, rolling_features_60], axis=1)
+    else:
+        logger.warning(f"Price column '{price_col}' not found. Skipping price-based technical indicators.")
+        logger.info("Using existing features as-is and adding derived features from available columns.")
     
     # Volume features (if available)
     if volume_col and volume_col in df.columns:
@@ -127,7 +130,8 @@ def extract_features(
         volume = df[volume_col]
         features_df["volume_sma_20"] = volume.rolling(window=20).mean()
         features_df["volume_ratio"] = volume / features_df["volume_sma_20"]
-        features_df["price_volume"] = prices * volume
+        if has_price_col:
+            features_df["price_volume"] = prices * volume
         
         vol_lag_features = calculate_lag_features(volume, lags=[1, 5, 10])
         features_df = pd.concat([features_df, vol_lag_features], axis=1)
@@ -146,20 +150,36 @@ def extract_features(
     # Additional derived features
     logger.info("Calculating derived features...")
     
-    # Price change
-    features_df["price_change"] = prices.pct_change()
-    features_df["price_change_abs"] = prices.diff().abs()
-    
-    # Moving averages
-    features_df["sma_20"] = prices.rolling(window=20).mean()
-    features_df["sma_50"] = prices.rolling(window=50).mean()
-    features_df["ema_12"] = prices.ewm(span=12, adjust=False).mean()
-    features_df["ema_26"] = prices.ewm(span=26, adjust=False).mean()
-    
-    # Price ratios
-    features_df["price_sma20_ratio"] = prices / features_df["sma_20"]
-    features_df["price_sma50_ratio"] = prices / features_df["sma_50"]
-    features_df["sma20_sma50_ratio"] = features_df["sma_20"] / features_df["sma_50"]
+    if has_price_col:
+        # Price change
+        features_df["price_change"] = prices.pct_change()
+        features_df["price_change_abs"] = prices.diff().abs()
+        
+        # Moving averages
+        features_df["sma_20"] = prices.rolling(window=20).mean()
+        features_df["sma_50"] = prices.rolling(window=50).mean()
+        features_df["ema_12"] = prices.ewm(span=12, adjust=False).mean()
+        features_df["ema_26"] = prices.ewm(span=26, adjust=False).mean()
+        
+        # Price ratios
+        features_df["price_sma20_ratio"] = prices / features_df["sma_20"]
+        features_df["price_sma50_ratio"] = prices / features_df["sma_50"]
+        features_df["sma20_sma50_ratio"] = features_df["sma_20"] / features_df["sma_50"]
+    else:
+        # For datasets without price columns, add derived features from numeric columns
+        numeric_cols = features_df.select_dtypes(include=[np.number]).columns.tolist()
+        # Exclude non-feature columns
+        exclude_cols = ['date_id', 'sample_id', 'is_scored', 'forward_returns', 'risk_free_rate', 'market_forward_excess_returns']
+        numeric_cols = [col for col in numeric_cols if col not in exclude_cols]
+        
+        if len(numeric_cols) > 0:
+            # Use first numeric column as reference for some derived features
+            ref_col = numeric_cols[0]
+            logger.info(f"Using '{ref_col}' as reference for derived features")
+            
+            # Add rolling statistics for reference column
+            rolling_ref = calculate_rolling_statistics(features_df[ref_col], window=20, stats=["mean", "std"])
+            features_df = pd.concat([features_df, rolling_ref], axis=1)
     
     # Remove infinite and very large values
     features_df = features_df.replace([np.inf, -np.inf], np.nan)
